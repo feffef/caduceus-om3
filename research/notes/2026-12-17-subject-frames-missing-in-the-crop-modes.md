@@ -8,7 +8,7 @@ branch: feature/subject-frames-in-crop
 ## Subject frames missing at 5:4 / XPan / 21:9: the drawing's ratio compare, fix sf1 (camera-tested)
 - **Report (a user's OM-3, v0.41.1 SD card build):** with Subject Detection on, live view shows no white face / eye
   frames at 5:4, XPan and 21:9. The detection works there: with the "On2" focus display the AF indicators find the face
-  and the eye. Seen with people; by the code below it is the same for every subject. No GitHub issue.
+  and the eye. Seen with people; by the code below it is the same for every subject. Issue #197.
 - **Cause (analysis, then shown in om-emu):**
   - The detection takes Image Aspect into a w : h pair (0x6087197d, from 0xa33a80a2: 1 -> 4:3, 2 -> 3:2, 3 -> 16:9,
     4 -> 6:6, 9 -> 3:4, 10 -> 17:9; anything else logs 0x31060011 and takes 4:3), pair at 0xa33a4a01 / 02.
