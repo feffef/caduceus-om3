@@ -2,7 +2,7 @@
 date: 2026-12-17
 status: emulator
 areas: [crop, bugs]
-branch: fix/subject-frames-in-crop
+branch: feature/subject-frames-in-crop
 ---
 
 ## Subject frames missing at 5:4 / XPan / 21:9: the drawing's ratio compare, fix sf1 (emulator; camera test pending)
@@ -29,6 +29,12 @@ branch: fix/subject-frames-in-crop
   `func_trace_count` 0x6083a8ed's d0. A quick way to name code in 0x60838000..0x608b0000.
 - **Test `crop-subject-frames-drawn`:** calls 0x6104274d with one subject in the detection's memory, rear and viewfinder.
   Passes on sf1; `--without` main f281e75: caught (0 frames at 5:4, XPan, 21:9 on both).
+- **Suite on 8872beb (built on a Mac):** 431 pass, 5 FAIL of 436: `curve-pages-guide-names-the-colour`,
+  `five-point-curve-guide-key-is-the-cameras-size`, `mix-and-rgb-color-guide-as-the-tone-curves`,
+  `mix-page-guide-names-the-colour`, `tone-page-guide-reads-tone`. The same 5 fail at the same pixel check with the same
+  reading on main f281e75 built on the same Mac, so not from this change. Likely cause (guess): the guide pictures are
+  drawn at build time and the Mac's FreeType draws text a little differently. A build in the release environment has to
+  pass all 436 before a PR. `sdcard41_test.py` on the SD card build: 10 pass, 0 FAIL.
 - **Camera-only, open:**
   - The frames on the real live view, rear and viewfinder, and their place.
   - SD card build: it empties CPU 0's instruction cache only, so CPU 3 may run the stock compare until its line is
