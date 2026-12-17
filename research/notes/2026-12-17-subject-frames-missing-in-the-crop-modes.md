@@ -1,11 +1,11 @@
 ---
 date: 2026-12-17
-status: emulator
+status: camera-tested
 areas: [crop, bugs]
 branch: feature/subject-frames-in-crop
 ---
 
-## Subject frames missing at 5:4 / XPan / 21:9: the drawing's ratio compare, fix sf1 (emulator; camera test pending)
+## Subject frames missing at 5:4 / XPan / 21:9: the drawing's ratio compare, fix sf1 (camera-tested)
 - **Report (a user's OM-3, v0.41.1 SD card build):** with Subject Detection on, live view shows no white face / eye
   frames at 5:4, XPan and 21:9. The detection works there: with the "On2" focus display the AF indicators find the face
   and the eye. Seen with people; by the code below it is the same for every subject. No GitHub issue.
@@ -29,14 +29,18 @@ branch: feature/subject-frames-in-crop
   `func_trace_count` 0x6083a8ed's d0. A quick way to name code in 0x60838000..0x608b0000.
 - **Test `crop-subject-frames-drawn`:** calls 0x6104274d with one subject in the detection's memory, rear and viewfinder.
   Passes on sf1; `--without` main f281e75: caught (0 frames at 5:4, XPan, 21:9 on both).
-- **Suite on 8872beb (built on a Mac):** 431 pass, 5 FAIL of 436: `curve-pages-guide-names-the-colour`,
+- **Suite on 10df0d8 (built on a Mac):** 431 pass, 5 FAIL of 436: `curve-pages-guide-names-the-colour`,
   `five-point-curve-guide-key-is-the-cameras-size`, `mix-and-rgb-color-guide-as-the-tone-curves`,
   `mix-page-guide-names-the-colour`, `tone-page-guide-reads-tone`. The same 5 fail at the same pixel check with the same
   reading on main f281e75 built on the same Mac, so not from this change. Likely cause (guess): the guide pictures are
   drawn at build time and the Mac's FreeType draws text a little differently. A build in the release environment has to
   pass all 436 before a PR. `sdcard41_test.py` on the SD card build: 10 pass, 0 FAIL.
-- **Camera-only, open:**
-  - The frames on the real live view, rear and viewfinder, and their place.
-  - SD card build: it empties CPU 0's instruction cache only, so CPU 3 may run the stock compare until its line is
-    replaced. Frames that start late or only after a while would point there.
-  - At XPan / 21:9 a subject outside the strip may get a frame on the black bars (clip = 16:9's, rows 47..553).
+- **Camera test (2026-12-17, the reporter's OM-3, SD card build of 10df0d8): passed.**
+  - The frames show in the custom ratios and in the built-in ones, at the right place.
+  - No noticeable delay. The custom ratios come only after the first half-press (the SD card build's normal start); the
+    frames are there at once from then on. So no sign of CPU 3 running the stock compare from its cache.
+  - Locking on a face and switching between several detected faces work.
+  - The frames do overlap the black bars (clip = 16:9's, rows 47..553). The reporter finds that fully acceptable:
+    left as it is.
+  - Not said in the report: whether the viewfinder was checked as well as the rear screen. The flashed build was not
+    tried on a camera.
