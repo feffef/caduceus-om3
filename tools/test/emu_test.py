@@ -6007,7 +6007,58 @@ def run_hvview(emu, build, out, card0):
     return HVVIEW, errors
 
 
-DIRECT = {HVVIEW: run_hvview, WB: run_wb, HL: run_hl, CROPEL: run_cropel, LIVE: run_livelook, CROPSAVE: run_cropsave, HLYIELD: run_hlyield,
+# Subject frames in the crop modes (cr_sf, .hook_crf): the camera's own frame hand-over (0x6104274d, a CPU 3 task: om-emu
+# has no live view, so it is called here) with one detected subject in the detection's memory. The detection labels its
+# frames 4:3 at a ratio it does not know (5 / 6 / 7); before, the hand-over then gave no frame, as the label was not Image
+# Aspect's value. Now 5:4 gives 4:3's frame and XPan / 21:9 give 16:9's, at the same place; a label of another ratio than
+# the camera's own one set still gives none. Each case: Image Aspect, the detection's w : h pair, whose frame (None: none).
+SUBJ = 'crop-subject-frames-drawn'
+SUBJ_43, SUBJ_169, SUBJ_32 = (4, 3), (16, 9), (3, 2)
+SUBJ_CASES = [('4:3', 1, SUBJ_43, '4:3'), ('3:2', 2, SUBJ_32, '3:2'), ('16:9', 3, SUBJ_169, '16:9'),
+              ('5:4', 5, SUBJ_43, '4:3'), ('XPan', 6, SUBJ_43, '16:9'), ('21:9', 7, SUBJ_43, '16:9'),
+              ('XPan just set, frames of 16:9', 6, SUBJ_169, '16:9'),
+              ('16:9, frames of 4:3', 3, SUBJ_43, None), ('4:3, frames of 16:9', 1, SUBJ_169, None),
+              ('XPan, frames of 3:2', 6, SUBJ_32, None)]
+SUBJ_SCREENS = {'rear': '01', 'viewfinder': '02'}    # the hand-over's screen byte (+0x31ec)
+SUBJ_FN, SUBJ_RET = 0x6104274d, 0x610427e1
+SUBJ_FACE = (200, 220, 64, 48)                       # centre x, y, w, h in the detection's 640 x 480 picture
+
+
+def run_subj(emu, build, out, card0):
+    """The subject frame's count and place per SUBJ_CASES, on the rear screen and in the viewfinder."""
+    d = out / SUBJ
+    d.mkdir(parents=True, exist_ok=True)
+    spec = []
+    for scr, byte in SUBJ_SCREENS.items():
+        for name, ratio, (w, h), _ in SUBJ_CASES:
+            spec.append({'name': f'{scr} {name}', 'pc': str(SUBJ_FN), 'stop': [str(SUBJ_RET)], 'max': 20000,
+                         'mem': [['0xa33ac4d8', '01'], ['0xa33a4a01', f'{w:02x}{h:02x}'], ['0xa33a80a3', '01'],
+                                 ['0xa33a80bc', '0000'], ['0xa33ac4f4', '00'], ['0xa33ac4ce', '01'],
+                                 ['0xa33ac395', '01'], ['0xa33ac3ae', '00'], ['0xa33ac3c8', '00'],
+                                 ['0xa33ac396', '00' * 16 + struct.pack('<4H', *SUBJ_FACE).hex()],
+                                 ['B+0x1000', '00' * 0x80], ['B+0x41ec', byte + f'{ratio:02x}' + '0000']],
+                         'regs': {'a0': 'B+0x100', 'a1': 'B+0x1000'}, 'read': [['B+0x106c', 2], ['B+0x1000', 8]]})
+    res = run_ncall(emu, build, d, card0, 's1 wait wait ncall', spec)
+    if isinstance(res, str):
+        return SUBJ, [res]
+    errors, got = [], {}
+    for n, r in res.items():
+        if r['steps'] >= 20000:
+            return SUBJ, [f'{n}: the hand-over did not return (out.json)']
+        got[n] = (int.from_bytes(bytes.fromhex(r['mem'][0]), 'little'), struct.unpack('<4h', bytes.fromhex(r['mem'][1])))
+    for scr in SUBJ_SCREENS:
+        if len({got[f'{scr} {n}'][1] for n in ('4:3', '3:2', '16:9')}) < 2:
+            errors.append(f'{scr}: the same place at 4:3, 3:2 and 16:9: the test shows nothing (out.json)')
+        for name, _, _, want in SUBJ_CASES:
+            n, place = got[f'{scr} {name}']
+            if n != (want is not None):
+                errors.append(f'{scr} {name}: {n} frames, want {int(want is not None)}')
+            elif want and place != got[f'{scr} {want}'][1]:
+                errors.append(f"{scr} {name}: frame at {place}, want {want}'s {got[f'{scr} {want}'][1]}")
+    return SUBJ, errors
+
+
+DIRECT = {SUBJ: run_subj, HVVIEW: run_hvview, WB: run_wb, HL: run_hl, CROPEL: run_cropel, LIVE: run_livelook, CROPSAVE: run_cropsave, HLYIELD: run_hlyield,
           PBFILM: run_pbfilm, HLRZPICS: run_hlrzpics, FDDRIVE: run_fddrive, FRBURST: run_frburst,
           ARTBKT: run_artbkt, CROPEARLY: run_cropearly, FNLEL: run_fnlel, SWBW: run_swbw, LVCODE: run_lvcode, HLBW: run_hlbw, GRAINBW: run_grainbw,
           SWBWPICS: run_swbwpics, XMPFMT: run_xmpfmt, XMPHOOK: run_xmphook}

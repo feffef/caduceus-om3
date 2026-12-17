@@ -1386,6 +1386,41 @@ cr_spn:                           /* specs mapped this power-on (the log) */
  .byte 0xcb
 .section .ext12,"ax"
 
+/* ---- Subject frames (camera, v0.41.1: no white face / eye frames in live view at 5:4 / XPan / 21:9; the AF targets
+ * still found the eye). The detection (mdet_laf_dl_get_subject_detect_frame, 0x6087256d) hands its frames over with the
+ * ratio it worked at, and knows 1, 2, 3, 4, 9, 10 only: anything else is handed over as 1 (4:3). The frame drawing
+ * (0x6104274d, a CPU 3 task) compares that with Image Aspect as it is (d3) and draws no frame when they differ, so never
+ * at 5 / 6 / 7. The frames are in the same 640 x 480 picture at every ratio (the ratio only trims the area, 0x60a0bed4),
+ * and d3 then only picks the screen's row for them (0x60046a03). cr_sf, at the compare: 5 -> 1 (4:3's row); 6 / 7 -> 3
+ * (16:9's row: full width, centred, as the strips), and the 1 handed over there counts as 3. Registers only (it runs on
+ * CPU 3); any other ratio: the stock instructions. The hook stays inside one 16-byte cache line: the SD card build puts
+ * it in while CPU 3 runs, and empties CPU 0's instruction cache only. */
+cr_sf:                            /* jmp from 0x61042760 (a2 = the frames, d3 = Image Aspect; d0 / d1 free) */
+ movbu (a2),d1                    /* the stock: movbu (a2),d1; clr d0; movhu d0,(16,sp); cmp d3,d1 */
+ clr d0
+ movhu d0,(16,sp)
+ cmp 5,d3
+ beq 1f
+ cmp 6,d3
+ beq 2f
+ cmp 7,d3
+ bne 9f
+2:
+ mov 3,d3
+ cmp 1,d1
+ bne 9f
+ mov 3,d1
+ bra 9f
+1:
+ mov 1,d3
+9:
+ cmp d3,d1
+ jmp cr_sf_back                   /* 0x61042767: bne (no frames) */
+.section .hook_crf,"ax"
+ jmp cr_sf                        /* stock 0x61042760: see cr_sf */
+ .byte 0xcb, 0xcb
+.section .ext12,"ax"
+
 /* ---- Crop round 5: the live histogram (camera, round 3: at XPan "one tall spike at black above a low curve": the
  * dark bands above and below the strip counted; round 4's wrapper on 0x60c772c0 never ran: "histogram area 0 x 0").
  * The live histogram's area is handed to the display by Dev_HistogramFactory's Set_Histogram_CalcMode (0x60dc4bb1,
